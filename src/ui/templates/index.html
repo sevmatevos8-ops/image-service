@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Description & Embedding Service</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
+            flex: 1;
+            min-width: 250px;
+            padding: 10px 15px;
+            background: #f7fafc;
+            border-radius: 8px;
+            font-size: 0.95rem;
+        }
+
+        .status.processing {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+        }
+
+        .status.completed {
+            background: #d1fae5;
+            border-left: 4px solid #10b981;
+        }
+
+        .status.error {
+            background: #fee2e2;
+            border-left: 4px solid #ef4444;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.3s, box-shadow 0.3s;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.15);
+        }
+
+        .card-image {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            background: #e5e7eb;
+        }
+
+        .card-content {
+            padding: 15px;
+        }
+
+        .card-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: #1f2937;
+            margin-bottom: 8px;
+            word-break: break-all;
+        }
+
+        .card-description {
+            font-size: 0.85rem;
+            color: #6b7280;
+            line-height: 1.4;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            max-width: 900px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: #ef4444;
+            color: white;
+            border: none;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            font-size: 1.5rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .modal-image {
+            width: 100%;
+            max-height: 400px;
+            object-fit: contain;
+            background: #f3f4f6;
+        }
+
+        .modal-body {
+            padding: 25px;
+        }
+
+        .modal-section {
+            margin-bottom: 25px;
+        }
+
+        .modal-section h3 {
+            font-size: 1.2rem;
+            color: #1f2937;
+            margin-bottom: 10px;
+            border-bottom: 2px solid #e5e7eb;
+            padding-bottom: 8px;
+        }
+
+        .modal-section p {
+            font-size: 1rem;
+            color: #4b5563;
+            line-height: 1.6;
+        }
+
+        .embedding-preview {
+            background: #f9fafb;
+            padding: 12px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            color: #374151;
+            max-height: 150px;
+            overflow-y: auto;
+            word-break: break-all;
+        }
+
+        .embedding-toggle {
+            margin-top: 10px;
+            background: #6b7280;
+            padding: 8px 16px;
+            font-size: 0.9rem;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .empty-state h2 {
+            font-size: 1.5rem;
+            color: #1f2937;
+            margin-bottom: 10px;
+        }
+
+        .empty-state p {
+            color: #6b7280;
+            font-size: 1.1rem;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: white;
+            font-size: 1.2rem;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 15px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🖼️ Image Description & Embedding Service</h1>
+            <p class="subtitle">AI-powered image analysis with OpenAI Vision and Embeddings</p>
+        </header>
+
+        <div class="controls">
+            <button id="processBtn" onclick="startProcessing()">
+                🚀 Process Images
+            </button>
+            <button onclick="loadImages()">
+                🔄 Refresh
+            </button>
+            <div id="statusDisplay" class="status">
+                Ready to process images
+            </div>
+        </div>
+
+        <div id="loading" class="loading" style="display: none;">
+            <div class="spinner"></div>
+            <div>Loading images...</div>
+        </div>
+
+        <div id="emptyState" class="empty-state" style="display: none;">
+            <div class="empty-state-icon">📁</div>
+            <h2>No images processed yet</h2>
+            <p>Click "Process Images" to start analyzing images from your directory</p>
+        </div>
+
+        <div id="imageGrid" class="grid"></div>
+    </div>
+
+    <div id="modal" class="modal" onclick="closeModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <button class="modal-close" onclick="closeModal()">×</button>
+            <img id="modalImage" class="modal-image" src="" alt="">
+            <div class="modal-body">
+                <div class="modal-section">
+                    <h3>📝 Description</h3>
+                    <p id="modalDescription"></p>
+                </div>
+                <div class="modal-section">
+                    <h3>🔢 Embedding Vector</h3>
+                    <div id="modalEmbedding" class="embedding-preview"></div>
+                    <button class="embedding-toggle" onclick="toggleEmbedding()">
+                        Show Full Embedding (768 dimensions)
+                    </button>
+                </div>
+                <div class="modal-section">
+                    <h3>📄 Metadata</h3>
+                    <p id="modalMetadata"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentImage = null;
+        let showFullEmbedding = false;
+        let processingInterval = null;
+
+        // Load images on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadImages();
+            // Check status once on load to see if processing is active
+            checkInitialStatus();
+        });
+
+        async function checkInitialStatus() {
+            try {
+                const response = await fetch('/process-images/status');
+                const status = await response.json();
+                
+                // Only start polling if processing is active
+                if (status.status === 'processing') {
+                    console.log('🔄 Processing already in progress, starting polling...');
+                    startStatusPolling();
+                } else {
+                    console.log('✅ No active processing');
+                    updateStatus('Ready to process images', '');
+                }
+            } catch (error) {
+                console.error('Failed to check initial status:', error);
+            }
+        }
+
+        async function loadImages() {
+            const grid = document.getElementById('imageGrid');
+            const loading = document.getElementById('loading');
+            const emptyState = document.getElementById('emptyState');
+
+            grid.style.display = 'none';
+            emptyState.style.display = 'none';
+            loading.style.display = 'block';
+
+            try {
+                const response = await fetch('/api/images');
+                const images = await response.json();
+
+                loading.style.display = 'none';
+
+                if (images.length === 0) {
+                    emptyState.style.display = 'block';
+                } else {
+                    grid.style.display = 'grid';
+                    renderImages(images);
+                }
+            } catch (error) {
+                console.error('Failed to load images:', error);
+                loading.style.display = 'none';
+                emptyState.style.display = 'block';
+            }
+        }
+
+        function renderImages(images) {
+            const grid = document.getElementById('imageGrid');
+            grid.innerHTML = '';
+            
+            const fragment = document.createDocumentFragment();
+            
+            images.forEach(img => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.onclick = () => openModal(img);
+                
+                const imgEl = document.createElement('img');
+                imgEl.className = 'card-image';
+                imgEl.src = `/files/${img.filename}`;
+                imgEl.alt = img.filename;
+                imgEl.onerror = function() {
+                    this.src = 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22280%22 height=%22200%22><rect fill=%22%23e5e7eb%22 width=%22280%22 height=%22200%22/><text x=%2250%%22 y=%2250%%22 font-family=%22Arial%22 font-size=%2220%22 fill=%22%239ca3af%22 text-anchor=%22middle%22>Image Not Found</text></svg>';
+                };
+                
+                const content = document.createElement('div');
+                content.className = 'card-content';
+                
+                const title = document.createElement('div');
+                title.className = 'card-title';
+                title.textContent = img.filename;
+                
+                const description = document.createElement('div');
+                description.className = 'card-description';
+                description.textContent = img.description;
+                
+                content.appendChild(title);
+                content.appendChild(description);
+                card.appendChild(imgEl);
+                card.appendChild(content);
+                fragment.appendChild(card);
+            });
+            
+            grid.appendChild(fragment);
+        }
+
+        function openModal(image) {
+            currentImage = image;
+            showFullEmbedding = false;
+
+            document.getElementById('modal').classList.add('active');
+            document.getElementById('modalImage').src = `/files/${image.filename}`;
+            document.getElementById('modalDescription').textContent = image.description;
+            document.getElementById('modalMetadata').innerHTML = `
+                <strong>Filename:</strong> ${image.filename}<br>
+                <strong>Created:</strong> ${new Date(image.createdAt).toLocaleString()}<br>
+                <strong>Embedding Dimensions:</strong> ${image.embedding.length}
+            `;
+
+            updateEmbeddingDisplay();
+        }
+
+        function closeModal(event) {
+            if (!event || event.target.id === 'modal') {
+                document.getElementById('modal').classList.remove('active');
+                currentImage = null;
+            }
+        }
+
+        function toggleEmbedding() {
+            showFullEmbedding = !showFullEmbedding;
+            updateEmbeddingDisplay();
+        }
+
+        function updateEmbeddingDisplay() {
+            if (!currentImage) return;
+
+            const embeddingDiv = document.getElementById('modalEmbedding');
+            const toggleBtn = document.querySelector('.embedding-toggle');
+
+            if (showFullEmbedding) {
+                embeddingDiv.textContent = `[${currentImage.embedding.join(', ')}]`;
+                toggleBtn.textContent = 'Show Preview (first 20)';
+            } else {
+                const preview = currentImage.embedding.slice(0, 20);
+                embeddingDiv.textContent = `[${preview.join(', ')}, ... and ${currentImage.embedding.length - 20} more]`;
+                toggleBtn.textContent = 'Show Full Embedding (768 dimensions)';
+            }
+        }
+
+        async function startProcessing() {
+            const btn = document.getElementById('processBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ Starting...';
+
+            try {
+                const response = await fetch('/process-images', { method: 'POST' });
+                const result = await response.json();
+
+                if (result.status === 'already_running') {
+                    alert('Processing is already running!');
+                } else {
+                    updateStatus('Processing started...', 'processing');
+                    // Start polling when processing begins
+                    startStatusPolling();
+                }
+            } catch (error) {
+                console.error('Failed to start processing:', error);
+                alert('Failed to start processing: ' + error.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🚀 Process Images';
+            }
+        }
+
+        function startStatusPolling() {
+            if (processingInterval) {
+                clearInterval(processingInterval);
+            }
+
+            processingInterval = setInterval(async () => {
+                try {
+                    const response = await fetch('/process-images/status');
+                    const status = await response.json();
+
+                    if (status.status === 'processing') {
+                        const percentage = status.percentage.toFixed(1);
+                        const eta = status.estimatedTimeRemaining ? ` • ETA: ${status.estimatedTimeRemaining}` : '';
+                        updateStatus(
+                            `Processing: ${status.processed}/${status.total} (${percentage}%)${eta}`,
+                            'processing'
+                        );
+                    } else if (status.status === 'completed' && status.processed > 0) {
+                        updateStatus(
+                            `Completed: ${status.processed} processed, ${status.failed} failed`,
+                            'completed'
+                        );
+                        loadImages();
+                        // Stop polling after completion
+                        stopStatusPolling();
+                    } else if (status.status === 'error') {
+                        updateStatus('Error during processing', 'error');
+                        // Stop polling on error
+                        stopStatusPolling();
+                    } else {
+                        updateStatus('Ready to process images', '');
+                        // Stop polling when idle
+                        stopStatusPolling();
+                    }
+                } catch (error) {
+                    console.error('Failed to fetch status:', error);
+                }
+            }, 2000);
+        }
+
+        function stopStatusPolling() {
+            if (processingInterval) {
+                clearInterval(processingInterval);
+                processingInterval = null;
+                console.log('⏹️  Stopped status polling');
+            }
+        }
+
+        function updateStatus(message, className) {
+            const statusDisplay = document.getElementById('statusDisplay');
+            statusDisplay.textContent = message;
+            statusDisplay.className = 'status ' + className;
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>

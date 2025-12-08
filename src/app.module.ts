@@ -4,6 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import configuration from './config/configuration';
 import { ImagesModule } from './images/images.module';
 import { UiModule } from './ui/ui.module';
+import { SearchModule } from './search/search.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { UiModule } from './ui/ui.module';
 
     ImagesModule,
     UiModule,
+    SearchModule,
   ],
   controllers: [],
   providers: [],

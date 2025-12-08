@@ -294,6 +294,124 @@
         @keyframes spin {
             to { transform: rotate(360deg); }
         }
+
+        /* Search Section Styles */
+        .search-section {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        .search-section h2 {
+            color: #1f2937;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+        }
+
+        .search-form {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .file-upload {
+            flex: 1;
+            min-width: 250px;
+            position: relative;
+        }
+
+        .file-upload input[type="file"] {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .file-label {
+            display: block;
+            padding: 12px 20px;
+            background: #f3f4f6;
+            border: 2px dashed #9ca3af;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+
+        .file-label:hover {
+            background: #e5e7eb;
+            border-color: #667eea;
+        }
+
+        .file-label span {
+            color: #6b7280;
+            font-size: 0.95rem;
+        }
+
+        .search-btn {
+            padding: 12px 30px;
+            font-size: 1.05rem;
+        }
+
+        .search-status {
+            margin-top: 15px;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+        }
+
+        .search-status.searching {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+        }
+
+        .search-status.success {
+            background: #d1fae5;
+            border-left: 4px solid #10b981;
+        }
+
+        .search-status.error {
+            background: #fee2e2;
+            border-left: 4px solid #ef4444;
+        }
+
+        .search-results {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        .search-results h2 {
+            color: #1f2937;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+        }
+
+        .score-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.4);
+        }
+
+        .card {
+            position: relative;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
     </style>
 </head>
 <body>
@@ -307,12 +425,38 @@
             <button id="processBtn" onclick="startProcessing()">
                 🚀 Process Images
             </button>
+            <button onclick="syncEmbeddings()">
+                🔄 Sync Embeddings
+            </button>
             <button onclick="loadImages()">
-                🔄 Refresh
+                📋 Refresh
             </button>
             <div id="statusDisplay" class="status">
                 Ready to process images
             </div>
+        </div>
+
+        <!-- Search Section -->
+        <div class="search-section">
+            <h2>🔍 Search Similar Images</h2>
+            <form id="searchForm" class="search-form" onsubmit="searchSimilar(event)">
+                <div class="file-upload">
+                    <input type="file" id="imageFile" name="image" accept="image/*" required>
+                    <label for="imageFile" class="file-label">
+                        <span id="fileName">Choose an image...</span>
+                    </label>
+                </div>
+                <button type="submit" id="searchBtn" class="search-btn">
+                    🔎 Find Similar Images
+                </button>
+            </form>
+            <div id="searchStatus" class="search-status"></div>
+        </div>
+
+        <!-- Search Results Section -->
+        <div id="searchResults" class="search-results" style="display: none;">
+            <h2>✨ Similar Images Found</h2>
+            <div id="resultsGrid" class="grid"></div>
         </div>
 
         <div id="loading" class="loading" style="display: none;">
@@ -572,6 +716,156 @@
             const statusDisplay = document.getElementById('statusDisplay');
             statusDisplay.textContent = message;
             statusDisplay.className = 'status ' + className;
+        }
+
+        // File input change handler
+        document.getElementById('imageFile').addEventListener('change', function(e) {
+            const fileName = e.target.files[0]?.name || 'Choose an image...';
+            document.getElementById('fileName').textContent = fileName;
+        });
+
+        // Sync embeddings to Elasticsearch
+        async function syncEmbeddings() {
+            const statusEl = document.getElementById('searchStatus');
+            statusEl.textContent = 'Syncing embeddings to Elasticsearch...';
+            statusEl.className = 'search-status searching';
+
+            try {
+                const response = await fetch('/sync-embeddings', { method: 'POST' });
+                const result = await response.json();
+
+                statusEl.textContent = `${result.message} (${result.synced} synced, ${result.failed} failed)`;
+                statusEl.className = 'search-status success';
+                
+                setTimeout(() => {
+                    statusEl.textContent = '';
+                    statusEl.className = 'search-status';
+                }, 5000);
+            } catch (error) {
+                console.error('Failed to sync embeddings:', error);
+                statusEl.textContent = 'Failed to sync embeddings: ' + error.message;
+                statusEl.className = 'search-status error';
+            }
+        }
+
+        // Search for similar images
+        async function searchSimilar(event) {
+            event.preventDefault();
+
+            const fileInput = document.getElementById('imageFile');
+            const searchBtn = document.getElementById('searchBtn');
+            const statusEl = document.getElementById('searchStatus');
+            const resultsSection = document.getElementById('searchResults');
+            const resultsGrid = document.getElementById('resultsGrid');
+
+            if (!fileInput.files[0]) {
+                statusEl.textContent = 'Please select an image file';
+                statusEl.className = 'search-status error';
+                return;
+            }
+
+            // Disable form
+            searchBtn.disabled = true;
+            searchBtn.textContent = '🔍 Searching...';
+            statusEl.textContent = 'Analyzing image and searching for similar images...';
+            statusEl.className = 'search-status searching';
+
+            try {
+                const formData = new FormData();
+                formData.append('image', fileInput.files[0]);
+
+                const response = await fetch('/search-similar', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const results = await response.json();
+
+                if (results.length === 0) {
+                    statusEl.textContent = 'No similar images found';
+                    statusEl.className = 'search-status error';
+                    resultsSection.style.display = 'none';
+                } else {
+                    statusEl.textContent = `Found ${results.length} similar images`;
+                    statusEl.className = 'search-status success';
+                    renderSearchResults(results);
+                    resultsSection.style.display = 'block';
+                    
+                    // Scroll to results
+                    resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            } catch (error) {
+                console.error('Search failed:', error);
+                statusEl.textContent = 'Search failed: ' + error.message;
+                statusEl.className = 'search-status error';
+                resultsSection.style.display = 'none';
+            } finally {
+                searchBtn.disabled = false;
+                searchBtn.textContent = '🔎 Find Similar Images';
+            }
+        }
+
+        // Render search results
+        async function renderSearchResults(results) {
+            const resultsGrid = document.getElementById('resultsGrid');
+            resultsGrid.innerHTML = '';
+
+            // Fetch all images to get full data
+            const response = await fetch('/api/images');
+            const allImages = await response.json();
+
+            // Create a map for quick lookup
+            const imageMap = {};
+            allImages.forEach(img => {
+                imageMap[img.filename] = img;
+            });
+
+            const fragment = document.createDocumentFragment();
+
+            results.forEach(result => {
+                const img = imageMap[result.filename];
+                if (!img) return;
+
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.onclick = () => openModal(img);
+
+                const scoreBadge = document.createElement('div');
+                scoreBadge.className = 'score-badge';
+                scoreBadge.textContent = `${(result.score * 100).toFixed(1)}%`;
+
+                const imgEl = document.createElement('img');
+                imgEl.className = 'card-image';
+                imgEl.src = `/files/${img.filename}`;
+                imgEl.alt = img.filename;
+                imgEl.onerror = function() {
+                    this.src = 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22280%22 height=%22200%22><rect fill=%22%23e5e7eb%22 width=%22280%22 height=%22200%22/><text x=%2250%%22 y=%2250%%22 font-family=%22Arial%22 font-size=%2220%22 fill=%22%239ca3af%22 text-anchor=%22middle%22>Image Not Found</text></svg>';
+                };
+
+                const content = document.createElement('div');
+                content.className = 'card-content';
+
+                const title = document.createElement('div');
+                title.className = 'card-title';
+                title.textContent = img.filename;
+
+                const description = document.createElement('div');
+                description.className = 'card-description';
+                description.textContent = img.description;
+
+                content.appendChild(title);
+                content.appendChild(description);
+                card.appendChild(scoreBadge);
+                card.appendChild(imgEl);
+                card.appendChild(content);
+                fragment.appendChild(card);
+            });
+
+            resultsGrid.appendChild(fragment);
         }
 
         // Keyboard shortcuts
